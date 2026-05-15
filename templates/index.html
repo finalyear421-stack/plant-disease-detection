@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Plant Disease Detection</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { --green: #2e7d32; --bg: #f4f7f4; --card: #ffffff; --text: #1b1b1b; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 32px 16px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { color: var(--green); margin-bottom: 4px; }
+    p.lead { color: #555; margin-top: 0; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 24px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.06); margin-top: 20px;
+    }
+    form { display: flex; flex-direction: column; gap: 12px; }
+    input[type="file"] { padding: 8px; border: 1px dashed #bbb; border-radius: 8px; background: #fafafa; }
+    button {
+      background: var(--green); color: white; border: 0; padding: 12px 18px;
+      border-radius: 8px; font-size: 16px; cursor: pointer;
+    }
+    button:hover { background: #1b5e20; }
+    .error { color: #b71c1c; background: #ffebee; padding: 10px 12px; border-radius: 8px; }
+    .result-img { max-width: 100%; max-height: 320px; border-radius: 8px; display: block; margin: 0 auto 16px; }
+    .label { font-size: 22px; font-weight: 700; color: var(--green); }
+    .confidence { color: #444; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; }
+    th { background: #f0f4f0; }
+    .bar { height: 8px; background: #e0ece0; border-radius: 4px; overflow: hidden; }
+    .bar > div { height: 100%; background: var(--green); }
+    footer { color: #888; font-size: 12px; text-align: center; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Plant Disease Detection</h1>
+    <p class="lead">Upload a leaf image and the CNN model will predict the disease.</p>
+
+    <div class="card">
+      <form action="/predict" method="post" enctype="multipart/form-data">
+        <label for="image"><strong>Choose a leaf image:</strong></label>
+        <input id="image" type="file" name="image" accept="image/*" required />
+        <button type="submit">Predict Disease</button>
+      </form>
+    </div>
+
+    {% if error %}
+      <div class="card error"><strong>Error:</strong> {{ error }}</div>
+    {% endif %}
+
+    {% if prediction %}
+      <div class="card">
+        {% if image_url %}
+          <img class="result-img" src="{{ image_url }}" alt="Uploaded leaf" />
+        {% endif %}
+        <div class="label">Prediction: {{ prediction }}</div>
+        <div class="confidence">Confidence: {{ confidence }}%</div>
+
+        {% if scores %}
+          <table>
+            <thead>
+              <tr><th>Class</th><th>Score</th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for name, score in scores %}
+                <tr>
+                  <td>{{ name }}</td>
+                  <td>{{ "%.2f"|format(score) }}%</td>
+                  <td><div class="bar"><div style="width: {{ score }}%"></div></div></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <footer>Built with TensorFlow / Keras + Flask</footer>
+  </div>
+</body>
+</html>
