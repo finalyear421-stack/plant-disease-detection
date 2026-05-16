@@ -2,87 +2,244 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Plant Disease Detection</title>
+  <title>Plant Disease Detection System</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+
   <style>
-    :root { --green: #2e7d32; --bg: #f4f7f4; --card: #ffffff; --text: #1b1b1b; }
+    :root {
+      --green: #2e7d32;
+      --dark-green: #1b5e20;
+      --bg: #f4f7f4;
+      --card: #ffffff;
+      --text: #1b1b1b;
+      --gray: #666;
+    }
+
     * { box-sizing: border-box; }
+
     body {
-      margin: 0; padding: 32px 16px;
+      margin: 0;
+      padding: 30px 15px;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg); color: var(--text);
+      background: var(--bg);
+      color: var(--text);
     }
-    .container { max-width: 720px; margin: 0 auto; }
-    h1 { color: var(--green); margin-bottom: 4px; }
-    p.lead { color: #555; margin-top: 0; }
+
+    .container {
+      max-width: 850px;
+      margin: auto;
+    }
+
+    h1 {
+      color: var(--green);
+      margin-bottom: 5px;
+    }
+
+    .lead {
+      color: var(--gray);
+      margin-top: 0;
+    }
+
     .card {
-      background: var(--card); border-radius: 12px; padding: 24px;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.06); margin-top: 20px;
+      background: var(--card);
+      padding: 20px;
+      margin-top: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
     }
-    form { display: flex; flex-direction: column; gap: 12px; }
-    input[type="file"] { padding: 8px; border: 1px dashed #bbb; border-radius: 8px; background: #fafafa; }
+
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    input[type="file"] {
+      padding: 10px;
+      border: 2px dashed #bbb;
+      border-radius: 8px;
+      background: #fafafa;
+    }
+
     button {
-      background: var(--green); color: white; border: 0; padding: 12px 18px;
-      border-radius: 8px; font-size: 16px; cursor: pointer;
+      background: var(--green);
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
     }
-    button:hover { background: #1b5e20; }
-    .error { color: #b71c1c; background: #ffebee; padding: 10px 12px; border-radius: 8px; }
-    .result-img { max-width: 100%; max-height: 320px; border-radius: 8px; display: block; margin: 0 auto 16px; }
-    .label { font-size: 22px; font-weight: 700; color: var(--green); }
-    .confidence { color: #444; margin-top: 4px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; }
-    th { background: #f0f4f0; }
-    .bar { height: 8px; background: #e0ece0; border-radius: 4px; overflow: hidden; }
-    .bar > div { height: 100%; background: var(--green); }
-    footer { color: #888; font-size: 12px; text-align: center; margin-top: 24px; }
+
+    button:hover {
+      background: var(--dark-green);
+    }
+
+    .error {
+      background: #ffebee;
+      color: #b71c1c;
+      padding: 10px;
+      border-radius: 8px;
+    }
+
+    .result-img {
+      width: 100%;
+      max-height: 350px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 15px;
+    }
+
+    .result-title {
+      font-size: 22px;
+      font-weight: bold;
+      color: var(--green);
+      margin-bottom: 8px;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .box {
+      background: #f1f8f1;
+      padding: 12px;
+      border-radius: 10px;
+      text-align: center;
+    }
+
+    .box h3 {
+      margin: 0;
+      font-size: 14px;
+      color: #444;
+    }
+
+    .box p {
+      margin: 5px 0 0;
+      font-size: 18px;
+      font-weight: bold;
+      color: var(--green);
+    }
+
+    .severity {
+      font-weight: bold;
+      padding: 6px 10px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    .mild { background: #dcedc8; color: #33691e; }
+    .moderate { background: #fff9c4; color: #f57f17; }
+    .severe { background: #ffcdd2; color: #b71c1c; }
+
+    .history-link {
+      display: inline-block;
+      margin-top: 10px;
+      text-decoration: none;
+      color: white;
+      background: #1976d2;
+      padding: 10px 14px;
+      border-radius: 8px;
+    }
+
+    .disease-box {
+      margin-top: 15px;
+      padding: 15px;
+      background: #f9fff9;
+      border: 1px solid #c8e6c9;
+      border-radius: 10px;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 25px;
+      font-size: 12px;
+      color: #777;
+    }
   </style>
 </head>
+
 <body>
   <div class="container">
-    <h1>Plant Disease Detection</h1>
-    <p class="lead">Upload a leaf image and the CNN model will predict the disease.</p>
 
+    <h1>🌿 Plant Disease Detection System</h1>
+    <p class="lead">Upload a leaf image to detect disease, severity, and infection level using CNN.</p>
+
+    <!-- UPLOAD -->
     <div class="card">
       <form action="/predict" method="post" enctype="multipart/form-data">
-        <label for="image"><strong>Choose a leaf image:</strong></label>
-        <input id="image" type="file" name="image" accept="image/*" required />
+        <label><strong>Select Leaf Image:</strong></label>
+        <input type="file" name="image" accept="image/*" required />
         <button type="submit">Predict Disease</button>
       </form>
     </div>
 
+    <!-- ERROR -->
     {% if error %}
-      <div class="card error"><strong>Error:</strong> {{ error }}</div>
+    <div class="card error">
+      <strong>Error:</strong> {{ error }}
+    </div>
     {% endif %}
 
+    <!-- RESULT -->
     {% if prediction %}
-      <div class="card">
-        {% if image_url %}
-          <img class="result-img" src="{{ image_url }}" alt="Uploaded leaf" />
-        {% endif %}
-        <div class="label">Prediction: {{ prediction }}</div>
-        <div class="confidence">Confidence: {{ confidence }}%</div>
+    <div class="card">
 
-        {% if scores %}
-          <table>
-            <thead>
-              <tr><th>Class</th><th>Score</th><th></th></tr>
-            </thead>
-            <tbody>
-              {% for name, score in scores %}
-                <tr>
-                  <td>{{ name }}</td>
-                  <td>{{ "%.2f"|format(score) }}%</td>
-                  <td><div class="bar"><div style="width: {{ score }}%"></div></div></td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+      {% if image_url %}
+      <img src="{{ image_url }}" class="result-img" />
+      {% endif %}
+
+      <div class="result-title">Prediction: {{ prediction }}</div>
+
+      <div class="info-grid">
+
+        <div class="box">
+          <h3>Confidence</h3>
+          <p>{{ confidence }}%</p>
+        </div>
+
+        <div class="box">
+          <h3>Infected Area</h3>
+          <p>{{ infected }}%</p>
+        </div>
+
+      </div>
+
+      <div style="margin-top: 15px;">
+        <h3>Severity Level:</h3>
+
+        {% if severity == "Mild" %}
+        <span class="severity mild">{{ severity }}</span>
+        {% elif severity == "Moderate" %}
+        <span class="severity moderate">{{ severity }}</span>
+        {% else %}
+        <span class="severity severe">{{ severity }}</span>
         {% endif %}
       </div>
+
+      <!-- DISEASE DETAILS -->
+      <div class="disease-box">
+
+        <h3>🌿 Disease Details</h3>
+
+        <p><b>Cause:</b> {{ cause }}</p>
+        <p><b>Symptoms:</b> {{ symptoms }}</p>
+        <p><b>Cure:</b> {{ cure }}</p>
+
+      </div>
+
+      <a class="history-link" href="/history">📊 View Prediction History</a>
+
+    </div>
     {% endif %}
 
-    <footer>Built with TensorFlow / Keras + Flask</footer>
+    <footer>
+      Built using CNN + Flask + OpenCV | Plant Disease Detection System
+    </footer>
+
   </div>
 </body>
 </html>

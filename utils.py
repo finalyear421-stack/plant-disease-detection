@@ -71,3 +71,59 @@ def predict_disease(model, file_path: str, class_labels=None,
     all_scores.sort(key=lambda t: t[1], reverse=True)
 
     return label, confidence, all_scores
+DISEASE_INFO = {
+
+    # 🍎 APPLE
+    "Apple___Apple_scab": {
+        "cause": "Fungal infection (Venturia inaequalis)",
+        "symptoms": "Dark olive-green spots on leaves, premature leaf drop",
+        "cure": "Use fungicides like mancozeb or captan. Remove infected leaves."
+    },
+
+    "Apple___Black_rot": {
+        "cause": "Fungal disease (Botryosphaeria obtusa)",
+        "symptoms": "Dark lesions on leaves and fruit rot",
+        "cure": "Prune infected branches and apply copper-based fungicide."
+    },
+
+    # 🍅 TOMATO
+    "Tomato___Early_blight": {
+        "cause": "Fungus (Alternaria solani)",
+        "symptoms": "Brown concentric rings on leaves",
+        "cure": "Use copper sprays and practice crop rotation."
+    },
+
+    "Tomato___Late_blight": {
+        "cause": "Oomycete (Phytophthora infestans)",
+        "symptoms": "Water-soaked lesions, leaf decay",
+        "cure": "Apply fungicides and avoid overwatering."
+    },
+
+    # 🌽 CORN / MAIZE
+    "Corn_(maize)___Common_rust": {
+        "cause": "Fungal infection (Puccinia sorghi)",
+        "symptoms": "Small reddish-brown pustules on leaves",
+        "cure": "Use resistant varieties and fungicide sprays."
+    },
+
+    # 🍇 GRAPE
+    "Grape___Black_rot": {
+        "cause": "Fungal infection (Guignardia bidwellii)",
+        "symptoms": "Black circular lesions on leaves and fruits",
+        "cure": "Remove infected parts and apply fungicides."
+    },
+
+    # 🥔 POTATO
+    "Potato___Late_blight": {
+        "cause": "Oomycete infection",
+        "symptoms": "Dark patches, leaf decay, rotting tubers",
+        "cure": "Spray fungicides and ensure good drainage."
+    },
+
+    # 🌱 HEALTHY
+    "Healthy": {
+        "cause": "No disease detected",
+        "symptoms": "No visible symptoms",
+        "cure": "No treatment required"
+    }
+}

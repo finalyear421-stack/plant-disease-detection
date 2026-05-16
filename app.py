@@ -1,43 +1,52 @@
-"""
-app.py
-------
-Flask web application for the Plant Disease Detection System.
-
-- GET  /        -> upload form
-- POST /predict -> run trained CNN on the uploaded image and show the result
-
-Model and label paths are configurable via environment variables:
-    MODEL_PATH   (default: plant_disease_model.h5)
-    LABELS_PATH  (default: class_indices.json)
-    IMG_SIZE     (default: 128)
-"""
-
 import os
 import uuid
+import sqlite3
+from datetime import datetime
 
-from flask import Flask, render_template, request, url_for
-from severity.severity import calculate_severity
+from flask import Flask, render_template, request, url_for, send_from_directory, send_file
+
 from utils import load_trained_model, load_class_labels, predict_disease
+from severity.severity import calculate_severity
+from utils import DISEASE_INFO
 
-# ---- Configuration (no hardcoded dataset paths) ----
-MODEL_PATH = os.environ.get("MODEL_PATH", "plant_disease_model.h5")
-LABELS_PATH = os.environ.get("LABELS_PATH", "class_indices.json")
-IMG_SIZE = int(os.environ.get("IMG_SIZE", "128"))
-UPLOAD_DIR = os.path.join(os.path.dirname(__file__), "uploads")
-ALLOWED_EXT = {"png", "jpg", "jpeg", "bmp", "gif"}
+from reportlab.pdfgen import canvas
 
+# ---------------- CONFIG ----------------
+MODEL_PATH = "plant_disease_model.h5"
+LABELS_PATH = "class_indices.json"
+IMG_SIZE = 128
+
+UPLOAD_DIR = os.path.join(os.path.dirname(__file__), "static/uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 app = Flask(__name__)
 app.config["UPLOAD_FOLDER"] = UPLOAD_DIR
-app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16 MB upload cap
 
-# ---- Lazy model loading ----
-# We avoid loading the heavy Keras model until the first request,
-# so the app can start even before training is complete.
+
+# ---------------- DATABASE INIT ----------------
+def init_db():
+    conn = sqlite3.connect("history.db")
+    c = conn.cursor()
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            image TEXT,
+            disease TEXT,
+            confidence REAL,
+            severity TEXT,
+            infected REAL,
+            time TEXT
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+init_db()
+
+
+# ---------------- LOAD MODEL ----------------
 _model = None
 _labels = None
-
 
 def get_model():
     global _model, _labels
@@ -47,80 +56,119 @@ def get_model():
     return _model, _labels
 
 
-def allowed_file(filename: str) -> bool:
-    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXT
-
-
-@app.route("/", methods=["GET"])
+# ---------------- HOME ----------------
+@app.route("/")
 def index():
-    """Render the upload form."""
     return render_template("index.html")
 
 
+# ---------------- PREDICT ----------------
 @app.route("/predict", methods=["POST"])
 def predict():
-    """Handle the uploaded image and return the predicted disease."""
-    if "image" not in request.files:
-        return render_template("index.html", error="No file part in request.")
 
     file = request.files["image"]
-    if file.filename == "":
-        return render_template("index.html", error="No file selected.")
 
-    if not allowed_file(file.filename):
-        return render_template(
-            "index.html",
-            error="Unsupported file type. Use PNG, JPG, JPEG, BMP, or GIF.",
-        )
-
-    # Save the uploaded file with a unique name to avoid collisions.
-    ext = file.filename.rsplit(".", 1)[1].lower()
-    safe_name = f"{uuid.uuid4().hex}.{ext}"
-    save_path = os.path.join(app.config["UPLOAD_FOLDER"], safe_name)
+    ext = file.filename.split(".")[-1]
+    filename = f"{uuid.uuid4().hex}.{ext}"
+    save_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
     file.save(save_path)
 
-    try:
-        model, labels = get_model()
+    model, labels = get_model()
 
-        label, confidence, all_scores = predict_disease(
-            model,
-            save_path,
-            class_labels=labels,
-            target_size=(IMG_SIZE, IMG_SIZE),
-        )
+    label, confidence, _ = predict_disease(
+        model,
+        save_path,
+        class_labels=labels,
+        target_size=(IMG_SIZE, IMG_SIZE)
+    )
 
-        # ---- Severity Calculation ----
-        severity, infected_percentage = calculate_severity(save_path)
+    severity, infected = calculate_severity(save_path)
 
-    except FileNotFoundError as e:
-        return render_template("index.html", error=str(e))
+    # ---------------- DISEASE INFO ----------------
+    info = DISEASE_INFO.get(label, {
+        "cause": "Unknown",
+        "symptoms": "Not available",
+        "cure": "Consult agricultural expert"
+    })
 
-    except Exception as e:  # noqa: BLE001
-        return render_template("index.html", error=f"Prediction failed: {e}")
-
-    image_url = url_for("static_uploads", filename=safe_name)
+    # ---------------- SAVE HISTORY ----------------
+    conn = sqlite3.connect("history.db")
+    c = conn.cursor()
+    c.execute("""
+        INSERT INTO history (image, disease, confidence, severity, infected, time)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (
+        filename,
+        label,
+        float(confidence),
+        severity,
+        infected,
+        datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ))
+    conn.commit()
+    conn.close()
 
     return render_template(
         "index.html",
         prediction=label,
-        confidence=f"{confidence:.2f}",
+        confidence=round(confidence, 2),
         severity=severity,
-        infected_percentage=infected_percentage,
-        scores=all_scores,
-        image_url=image_url,
+        infected=infected,
+        image_url=url_for("uploaded_file", filename=filename),
+
+        # disease info
+        cause=info["cause"],
+        symptoms=info["symptoms"],
+        cure=info["cure"]
     )
 
 
-# Serve uploaded files so the result page can display the user's image.
-from flask import send_from_directory
+# ---------------- HISTORY PAGE ----------------
+@app.route("/history")
+def history():
+    conn = sqlite3.connect("history.db")
+    c = conn.cursor()
+    c.execute("SELECT * FROM history ORDER BY id DESC")
+    data = c.fetchall()
+    conn.close()
+
+    return render_template("history.html", data=data)
 
 
-@app.route("/uploads/<path:filename>")
-def static_uploads(filename):
+# ---------------- PDF DOWNLOAD ----------------
+@app.route("/download_pdf/<int:id>")
+def download_pdf(id):
+
+    conn = sqlite3.connect("history.db")
+    c = conn.cursor()
+    c.execute("SELECT * FROM history WHERE id=?", (id,))
+    row = c.fetchone()
+    conn.close()
+
+    if not row:
+        return "Record not found"
+
+    pdf_name = f"report_{id}.pdf"
+    c = canvas.Canvas(pdf_name)
+
+    c.drawString(100, 800, "Plant Disease Detection Report")
+    c.drawString(100, 770, f"Disease: {row[2]}")
+    c.drawString(100, 750, f"Confidence: {row[3]}%")
+    c.drawString(100, 730, f"Severity: {row[4]}")
+    c.drawString(100, 710, f"Infected Area: {row[5]}%")
+    c.drawString(100, 690, f"Time: {row[6]}")
+
+    c.save()
+
+    return send_file(pdf_name, as_attachment=True)
+
+
+# ---------------- SERVE UPLOADED FILES ----------------
+@app.route("/uploads/<filename>")
+def uploaded_file(filename):
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
 
+# ---------------- RUN APP ----------------
 if __name__ == "__main__":
-    # Host 0.0.0.0 so it works inside containers; port configurable via PORT.
-    port = int(os.environ.get("PORT", "5000"))
-    app.run(host="0.0.0.0", port=port, debug=True)
+    app.run(debug=True)
