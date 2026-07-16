@@ -1,0 +1,16 @@
+{
+  "Tomato___Early_blight": {
+    "prevention": [
+      "Remove infected leaves.",
+      "Avoid overhead watering.",
+      "Maintain proper spacing.",
+      "Rotate crops."
+    ],
+    "organic": [
+      "Spray Neem Oil."
+    ],
+    "chemical": [
+      "Use Mancozeb."
+    ]
+  }
+}
